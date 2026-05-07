@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<!-- saved from url=(0012)about:srcdoc -->
+<html lang="en" style="--cc: #D4A843; --cg: rgba(212,168,67,.3); --prog: 0%;"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+				
+				<meta name="viewport" content="width=device-width, initial-scale=1.0">
+				<style>
+					body {
+						background-color: white; /* Ensure the iframe has a white background */
+					}
+				</style>
+				<script>
+					var Z_CDN_WHITELIST = [
+						'cdn.jsdelivr.net',
+						'cdnjs.cloudflare.com',
+						'cdn.tailwindcss.com',
+						'unpkg.com',
+						'fonts.googleapis.com',
+						'd3js.org',
+						'cdn.babylonjs.com',
+						'html2canvas.hertzen.com',
+						'code.jquery.com',
+						'cdn.datatables.net',
+						'kit.fontawesome.com',
+						'code.createjs.com',
+						'cdn.plot.ly',
+						'fonts.gstatic.com',
+						'www.rgraph.net',
+						'api.mapbox.com',
+						'polyfill.io',
+						'cdn.quilljs.com',
+						'picsum.photos',
+						'esm.sh'
+					];
+
+					function z_isUrlInWhitelist(url) {
+						if (!url || typeof url !== 'string') {
+							return false;
+						}
+						try {
+							const urlObj = new URL(url);
+							const hostname = urlObj.hostname;
+							return Z_CDN_WHITELIST.some(domain => hostname === domain);
+						} catch (e) {
+							return false;
+						}
+					}
+
+						function z_proxyCdnUrl(url) {
+						if (!url || !url.startsWith('http')) {
+							return url;
+						}
+							if (!z_isUrlInWhitelist(url)) {
+							return url;
+						}
+						if (!url.startsWith('https://artifacts-cdn.chatglm.site/')) {
+							return 'https://artifacts-cdn.chatglm.site/' + url;
+						}
+						return url;
+					}
+					
+					// 增强版外部链接拦截 - 适合放在模板字符串中
+					document.addEventListener('click', function (ev) {
+						try {
+							const anchor = ev.target?.closest?.('a[href]') || null;
+							if (!anchor) return;
+
+							let href = anchor.getAttribute('href')?.trim() || '';
+							if (!href) return;
+
+							if (href.startsWith('javascript:')) return;
+
+							// 新需求：href="#" 的链接完全阻止跳转和任何行为
+							if (href === '#') {
+								ev.preventDefault();
+								return;
+							}
+
+							// 处理其他内部锚点（如 #about、#contact 等）
+							if (href.startsWith('#')) {
+								const rawId = href.slice(1);
+								if (!rawId) return;
+
+								const id = decodeURIComponent(rawId);
+								const target = 
+									document.getElementById(id) ||
+									document.querySelector('a[name="' + id.replace(/"/g, '\"') + '"]') ||
+									document.querySelector('[name="' + id.replace(/"/g, '\"') + '"]');
+
+								if (target && target.scrollIntoView) {
+									ev.preventDefault();
+									try {
+										history.pushState(null, '', href);
+									} catch (e) {}
+									target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+								}
+								return;
+							}
+
+							// 处理外部链接
+							let url;
+							try {
+								url = new URL(href, window.location.href);
+							} catch (e) {
+								return;
+							}
+
+							if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+							const isExternal = url.hostname !== window.location.hostname;
+
+							if (isExternal || anchor.getAttribute('target') === '_blank') {
+								ev.preventDefault();
+								window.open(url.toString(), '_blank', 'noopener,noreferrer');
+							}
+
+						} catch (e) {
+							// 出错时不阻止默认行为
+						}
+					}, true);
+
+					// 1. 暴力清除函数：从 DOM 层面抹除 onclick 属性
+					var Z_removeInlineOnclick = function () {
+						// 专门锁定 href="#" 且带有 onclick 的 a 标签
+						const targetedLinks = document.querySelectorAll('a[href="#"][onclick]');
+						for (let i = 0; i < targetedLinks.length; i++) {
+							targetedLinks[i].removeAttribute('onclick');
+							targetedLinks[i].onclick = null; // 确保 JS 层的赋值也被清理
+						}
+					};
+					// 3. 动态监测：防止页面通过异步加载重新生成带 onclick 的元素
+					var z_observer = new MutationObserver(function () {
+						Z_removeInlineOnclick();
+					});
+
+					z_observer.observe(document.documentElement, {
+						childList: true,
+						subtree: true,
+						attributes: true,
+						attributeFilter: ['onclick']
+					});
+
+					// 4. 初始化执行一次
+					Z_removeInlineOnclick();
+
+					const Z_rawCreateElement = document.createElement;
+
+					document.createElement = function (tagName, ...args) {
+						const el = Z_rawCreateElement.call(this, tagName, ...args);
+
+						if (tagName.toLowerCase() === 'script') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let srcValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'src' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									srcValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'src', {
+								get: function() {
+									return srcValue || rawGetAttribute.call(this, 'src') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										srcValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'src', srcValue);
+									} else {
+										srcValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						if (tagName.toLowerCase() === 'link') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let hrefValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'href' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									hrefValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'href', {
+								get: function() {
+									return hrefValue || rawGetAttribute.call(this, 'href') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										hrefValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'href', hrefValue);
+									} else {
+										hrefValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						return el;
+					};
+
+					const Z_OriginalXMLHttpRequest = window.XMLHttpRequest;
+					window.XMLHttpRequest = function (...args) {
+						const xhr = new Z_OriginalXMLHttpRequest(...args);
+						const rawOpen = xhr.open;
+
+						xhr.open = function (method, url, ...rest) {
+							if (typeof url === 'string') {
+								const methodUpper = (method || '').toUpperCase();
+								if (methodUpper === 'GET' && z_isUrlInWhitelist(url)) {
+									url = z_proxyCdnUrl(url);
+								}
+							}
+							return rawOpen.call(this, method, url, ...rest);
+						};
+
+						return xhr;
+					};
+
+					window.XMLHttpRequest.prototype = Z_OriginalXMLHttpRequest.prototype;
+					Object.setPrototypeOf(window.XMLHttpRequest, Z_OriginalXMLHttpRequest);
+
+					const z_originalFetch = window.fetch;
+					window.fetch = async function (...args) {
+						if (args.length > 0) {
+							let url = '';
+							let method = 'GET';
+							
+							if (typeof args[0] === 'string') {
+								url = args[0];
+								if (args[1] && args[1].method) {
+									method = args[1].method.toUpperCase();
+								}
+								if (method === 'GET' && z_isUrlInWhitelist(url)) {
+									args[0] = z_proxyCdnUrl(url);
+								}
+							} else if (args[0] instanceof Request) {
+								const originalUrl = args[0].url;
+								method = (args[0].method || 'GET').toUpperCase();
+								if (method === 'GET' && z_isUrlInWhitelist(originalUrl)) {
+									const proxiedUrl = z_proxyCdnUrl(originalUrl);
+									if (proxiedUrl !== originalUrl) {
+										args[0] = new Request(proxiedUrl, args[0]);
+									}
+								}
+							}
+						}
+						return z_originalFetch.apply(this, args);
+					};
+				</script>
+			</head>
+			<body>
+				
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Чакра-путешествие</title>
+<link href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --cc:#D4A843;--cg:rgba(212,168,67,0.3);
+  --bg:#0A0A0A;--bg2:#1A0B2E;
+  --gold:#D4A843;--gold-l:#F0D68A;
+  --tx:#F5F5F5;--txm:rgba(255,255,255,0.22);
+  --prog:0%;
+}
+html{height:100%;overflow:hidden}
+body{
+  height:100%;overflow:hidden;
+  font-family:'Inter',sans-serif;
+  background:radial-gradient(ellipse at 50% 30%,var(--bg2),var(--bg) 70%);
+  color:var(--tx);
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.progbar{position:fixed;top:0;left:0;right:0;height:2px;background:rgba(255,255,255,.04);z-index:100}
+.progbar-fill{height:100%;width:var(--prog);background:linear-gradient(90deg,var(--cc),var(--gold-l));transition:width .6s ease;border-radius:0 1px 1px 0;box-shadow:0 0 8px var(--cg)}
+.particles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.pt{position:absolute;border-radius:50%;background:var(--cc);opacity:0;animation:fp linear infinite;transition:background 1.2s}
+@keyframes fp{0%{opacity:0;transform:translateY(100vh) scale(0)}10%{opacity:.4}90%{opacity:.12}100%{opacity:0;transform:translateY(-10vh) scale(1)}}
+.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0;transition:background 1.5s}
+.orb1{width:280px;height:280px;top:-90px;left:-70px;background:var(--cg);opacity:.22;animation:of1 9s ease-in-out infinite}
+.orb2{width:220px;height:220px;bottom:-70px;right:-50px;background:var(--cg);opacity:.16;animation:of2 11s ease-in-out infinite}
+@keyframes of1{0%,100%{transform:translate(0,0)}50%{transform:translate(25px,18px)}}
+@keyframes of2{0%,100%{transform:translate(0,0)}50%{transform:translate(-18px,-25px)}}
+.app{
+  position:relative;z-index:1;width:100%;max-width:420px;
+  height:100%;height:100dvh;
+  display:flex;flex-direction:column;align-items:center;
+  padding:14px 18px;
+  padding-top:max(14px,env(safe-area-inset-top));
+  padding-bottom:max(10px,env(safe-area-inset-bottom));
+  overflow:hidden;
+}
+.hdr{width:100%;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;height:40px;margin-bottom:4px}
+.cnt{font-size:12px;font-weight:500;letter-spacing:.09em;color:var(--txm);text-transform:uppercase}
+.mbtn{
+  width:40px;height:40px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.04);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .3s;color:var(--txm);flex-shrink:0;
+}
+.mbtn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.18)}
+.mbtn.on{border-color:var(--cc);color:var(--cc);box-shadow:0 0 18px var(--cg)}
+.mbtn svg{width:18px;height:18px}
+.sa{flex:1 1 0%;width:100%;position:relative;overflow:hidden;min-height:0}
+.slide{
+  position:absolute;top:0;left:0;right:0;bottom:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  opacity:0;transform:translateX(90px);
+  pointer-events:none;padding:0 8px;
+}
+.slide.active{opacity:1;transform:translateX(0);pointer-events:auto}
+.slide.active .anim-1{animation:fadeUp .5s .1s ease both}
+.slide.active .anim-2{animation:fadeUp .5s .22s ease both}
+.slide.active .anim-3{animation:fadeUp .5s .32s ease both}
+.slide.active .anim-4{animation:fadeUp .5s .4s ease both}
+.slide.active .anim-5{animation:fadeUp .5s .48s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.brand{
+  position:absolute;left:0;right:0;text-align:center;
+  font-size:9px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--txm);z-index:5;pointer-events:none;white-space:nowrap;
+}
+.brand-t{top:6px}
+.brand-b{bottom:6px}
+.cover-lotus{margin-bottom:28px;animation:lspin 90s linear infinite}
+@keyframes lspin{to{transform:rotate(360deg)}}
+.cover-title{font-size:26px;font-weight:700;letter-spacing:-.02em;color:var(--gold-l);text-align:center;line-height:1.2;margin-bottom:10px}
+.cover-sub{font-size:13px;font-weight:300;color:rgba(255,255,255,.45);text-align:center;letter-spacing:.06em;margin-bottom:36px}
+.cover-btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:14px 36px;border-radius:50px;
+  border:1px solid var(--gold);background:transparent;
+  color:var(--gold);font-family:'Inter',sans-serif;
+  font-size:14px;font-weight:500;cursor:pointer;
+  transition:all .3s;letter-spacing:.02em;
+}
+.cover-btn:hover{background:rgba(212,168,67,.1);box-shadow:0 0 24px rgba(212,168,67,.15)}
+.cover-btn:active{transform:scale(.97)}
+.bring{
+  position:absolute;top:50%;left:50%;
+  width:280px;height:280px;margin:-140px 0 0 -140px;
+  border-radius:50%;border:1px solid var(--cc);
+  opacity:0;pointer-events:none;z-index:0;
+  transition:border-color 1.2s;animation:br 6s ease-in-out infinite;
+}
+.slide.active .bring{opacity:.1}
+@keyframes br{0%,100%{transform:scale(.95);opacity:.05}50%{transform:scale(1.12);opacity:.16}}
+.ccontent{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;z-index:1;width:100%}
+.cimgw{position:relative;flex-shrink:0;margin-bottom:18px}
+.cimgw::before{
+  content:'';position:absolute;inset:-12px;border-radius:24px;
+  background:var(--cc);opacity:.1;filter:blur(30px);
+  transition:background 1.2s;animation:ip 3.5s ease-in-out infinite;
+}
+@keyframes ip{0%,100%{opacity:.08;transform:scale(1)}50%{opacity:.18;transform:scale(1.05)}}
+.cimg{
+  width:220px;height:220px;object-fit:cover;border-radius:18px;
+  position:relative;z-index:1;display:block;
+  box-shadow:0 0 45px var(--cg),0 6px 28px rgba(0,0,0,.55);
+  transition:box-shadow 1.2s;
+}
+.cname{font-size:20px;font-weight:600;letter-spacing:-.02em;color:var(--cc);text-align:center;transition:color 1.2s;flex-shrink:0}
+.cnamesub{font-size:10px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--txm);text-align:center;flex-shrink:0;margin-top:3px}
+.affl{width:36px;height:1px;margin:14px auto;flex-shrink:0;background:linear-gradient(90deg,transparent,var(--cc),transparent);transition:background 1.2s}
+.aff{font-size:16px;font-weight:300;line-height:1.75;color:var(--gold-l);text-align:center;max-width:300px;flex-shrink:0}
+.ficon{width:76px;height:76px;position:relative;z-index:1;flex-shrink:0}
+.ficon::before{content:'';position:absolute;inset:-12px;border-radius:50%;background:radial-gradient(circle,rgba(212,168,67,.28),transparent 70%);animation:fpulse 2.5s ease-in-out infinite}
+@keyframes fpulse{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.4);opacity:1}}
+.ftitle{font-size:22px;font-weight:600;color:var(--gold);margin-top:22px;z-index:1;flex-shrink:0;text-align:center}
+.ftext{font-size:14px;font-weight:300;line-height:1.8;color:rgba(255,255,255,.6);max-width:290px;margin-top:14px;z-index:1;flex-shrink:0;text-align:center}
+.cta{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:15px 30px;border-radius:50px;border:none;
+  background:linear-gradient(135deg,var(--gold),#B8860B);
+  color:#0A0A0A;font-family:'Inter',sans-serif;
+  font-size:14px;font-weight:600;cursor:pointer;
+  transition:all .3s;box-shadow:0 4px 22px rgba(212,168,67,.28);
+  text-decoration:none;z-index:1;flex-shrink:0;margin-top:30px;
+}
+.cta:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(212,168,67,.4)}
+.cta:active{transform:translateY(0)}
+.restart-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:11px 24px;border-radius:50px;
+  border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.03);
+  color:rgba(255,255,255,.45);font-family:'Inter',sans-serif;
+  font-size:12px;font-weight:400;cursor:pointer;
+  transition:all .3s;letter-spacing:.04em;
+  text-decoration:none;z-index:1;flex-shrink:0;margin-top:14px;
+}
+.restart-btn:hover{background:rgba(255,255,255,.07);color:rgba(255,255,255,.65);border-color:rgba(255,255,255,.18)}
+.restart-btn:active{transform:scale(.97)}
+.restart-btn svg{width:13px;height:13px;opacity:.6}
+.nav{
+  width:100%;display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;height:52px;padding:6px 0 0;
+  transition:visibility .3s,height .3s;
+}
+.nav.hid{visibility:hidden;height:0;padding:0;overflow:hidden}
+.nbtn{
+  display:flex;align-items:center;gap:5px;
+  padding:10px 20px;border-radius:50px;
+  border:1px solid rgba(255,255,255,.11);
+  background:rgba(255,255,255,.04);
+  color:var(--tx);font-family:'Inter',sans-serif;
+  font-size:13px;font-weight:500;cursor:pointer;
+  transition:all .25s;flex-shrink:0;white-space:nowrap;
+}
+.nbtn:hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2)}
+.nbtn:active:not(:disabled){transform:scale(.97)}
+.nbtn:disabled{opacity:.16;cursor:not-allowed}
+.nbtn svg{width:15px;height:15px;flex-shrink:0}
+.dots{display:flex;gap:5px;align-items:center}
+.dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.13);transition:all .4s}
+.dot.on{background:var(--cc);box-shadow:0 0 7px var(--cg);width:7px;height:7px}
+.dot.ps{background:rgba(255,255,255,.3)}
+@media(max-height:660px){
+  .cimg{width:165px;height:165px}.bring{width:210px;height:210px;margin:-105px 0 0 -105px}
+  .cname{font-size:18px}.aff{font-size:15px}.affl{margin:10px auto}.cimgw{margin-bottom:12px}.cimgw::before{inset:-8px}
+}
+@media(max-height:570px){
+  .cimg{width:135px;height:135px}.bring{width:175px;height:175px;margin:-87px 0 0 -87px}
+  .cname{font-size:16px}.cnamesub{margin-top:1px}.aff{font-size:13px;margin-top:6px}.affl{margin:6px auto}
+  .hdr{height:32px;margin-bottom:2px}.nav{height:42px}.nbtn{padding:8px 14px;font-size:12px}
+  .cover-title{font-size:22px;margin-bottom:6px}.cover-sub{margin-bottom:24px}.cover-lotus{margin-bottom:18px}
+  .ftitle{margin-top:16px}.ftext{margin-top:10px}.cta{margin-top:20px;padding:13px 26px;font-size:13px}.restart-btn{margin-top:10px}
+}
+@media(min-height:780px){.cimg{width:250px;height:250px}.bring{width:310px;height:310px;margin:-155px 0 0 -155px}}
+@media(max-width:350px){.cimg{width:180px;height:180px}.nbtn{padding:9px 14px;font-size:12px}.app{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.15s!important}}
+</style>
+
+
+
+<div class="progbar"><div class="progbar-fill" id="progFill"></div></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="particles" id="ptcl"><div class="pt" style="width: 3.84795px; height: 3.84795px; left: 19.5071%; animation-duration: 16.2592s; animation-delay: 6.12447s;"></div><div class="pt" style="width: 2.19935px; height: 2.19935px; left: 51.1318%; animation-duration: 12.8846s; animation-delay: 2.16642s;"></div><div class="pt" style="width: 2.24966px; height: 2.24966px; left: 6.54055%; animation-duration: 17.6823s; animation-delay: 9.67054s;"></div><div class="pt" style="width: 3.7483px; height: 3.7483px; left: 30.5844%; animation-duration: 19.3015s; animation-delay: 1.6398s;"></div><div class="pt" style="width: 4.0645px; height: 4.0645px; left: 96.9798%; animation-duration: 19.6875s; animation-delay: 0.638093s;"></div><div class="pt" style="width: 3.84934px; height: 3.84934px; left: 50.3096%; animation-duration: 11.0062s; animation-delay: 9.97496s;"></div><div class="pt" style="width: 1.73132px; height: 1.73132px; left: 28.1103%; animation-duration: 17.4777s; animation-delay: 6.68819s;"></div><div class="pt" style="width: 3.1749px; height: 3.1749px; left: 89.831%; animation-duration: 10.9989s; animation-delay: 6.93742s;"></div><div class="pt" style="width: 3.34737px; height: 3.34737px; left: 86.4506%; animation-duration: 13.9376s; animation-delay: 7.44275s;"></div><div class="pt" style="width: 2.70619px; height: 2.70619px; left: 26.265%; animation-duration: 12.1062s; animation-delay: 9.78117s;"></div><div class="pt" style="width: 3.53671px; height: 3.53671px; left: 8.69163%; animation-duration: 10.4967s; animation-delay: 7.26499s;"></div><div class="pt" style="width: 2.57305px; height: 2.57305px; left: 7.3238%; animation-duration: 11.8965s; animation-delay: 0.462148s;"></div><div class="pt" style="width: 2.60993px; height: 2.60993px; left: 43.17%; animation-duration: 17.8635s; animation-delay: 8.78448s;"></div><div class="pt" style="width: 1.5474px; height: 1.5474px; left: 82.8587%; animation-duration: 17.7947s; animation-delay: 6.99068s;"></div><div class="pt" style="width: 3.21463px; height: 3.21463px; left: 30.7453%; animation-duration: 8.09209s; animation-delay: 6.1127s;"></div><div class="pt" style="width: 1.80492px; height: 1.80492px; left: 15.4083%; animation-duration: 11.0378s; animation-delay: 9.12888s;"></div></div>
+
+<audio id="mus" loop="" preload="auto">
+  <source src="https://www.dropbox.com/scl/fi/fiirunz02hyoupmhz5o2n/579b2fbcdd508f7_1pYQsJcs.mp3?rlkey=6hlxcwavwvahl9z30u4htzt82&amp;st=tezfider&amp;dl=1" type="audio/mpeg">
+</audio>
+
+<div class="app">
+
+  <div class="hdr">
+    <span class="cnt" id="cnt"></span>
+    <button class="mbtn on" id="mbtn" aria-label="Музыка"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg></button>
+  </div>
+
+  <div class="sa" id="sa">
+
+    <!-- ОБЛОЖКА -->
+    <div class="slide active" data-i="0" style="transition: none; opacity: 1; transform: translateX(0px);">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="cover-lotus anim-1">
+        <svg width="110" height="110" viewBox="0 0 120 120" fill="none">
+          <g opacity=".35"><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(0 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(24 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(48 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(72 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(96 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(120 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(144 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(168 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(192 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(216 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(240 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(264 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(288 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(312 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse><ellipse cx="60" cy="60" rx="11" ry="38" transform="rotate(336 60 60)" stroke="#D4A843" stroke-width=".8"></ellipse></g>
+          <g opacity=".65"><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(12 60 60)" stroke="#D4A843" stroke-width="1"></ellipse><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(60 60 60)" stroke="#D4A843" stroke-width="1"></ellipse><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(108 60 60)" stroke="#D4A843" stroke-width="1"></ellipse><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(156 60 60)" stroke="#D4A843" stroke-width="1"></ellipse><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(204 60 60)" stroke="#D4A843" stroke-width="1"></ellipse><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(252 60 60)" stroke="#D4A843" stroke-width="1"></ellipse><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(300 60 60)" stroke="#D4A843" stroke-width="1"></ellipse><ellipse cx="60" cy="60" rx="9" ry="26" transform="rotate(348 60 60)" stroke="#D4A843" stroke-width="1"></ellipse></g>
+          <circle cx="60" cy="60" r="11" fill="#D4A843" opacity=".12"></circle><circle cx="60" cy="60" r="5" fill="#D4A843" opacity=".25"></circle><circle cx="60" cy="60" r="2" fill="#F0D68A"></circle>
+        </svg>
+      </div>
+      <div class="cover-title anim-2">Чакра-путешествие</div>
+      <div class="cover-sub anim-3">Медитативная практика через 7 чакр</div>
+      <button class="cover-btn anim-4" data-go="1">
+        Начать путешествие
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- 1 · МУЛАДХАРА -->
+    <div class="slide" data-i="1" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ccontent">
+        <div class="bring"></div>
+        <div class="cimgw anim-1"><img class="cimg" src="https://z-cdn-media.chatglm.cn/files/b65f7fa9-5f79-4583-8240-0eea47e87171.jpg?auth_key=1878169184-f7ac175faef24ec2806d8080bf708757-0-8525c2f1ff40372452130c8c66bd27ae" alt="Муладхара" onerror="this.src=&#39;https://picsum.photos/seed/muladhara-red/480/480.jpg&#39;"></div>
+        <div class="cname anim-2">Муладхара</div>
+        <div class="cnamesub anim-3">Корневая чакра</div>
+        <div class="affl anim-3"></div>
+        <div class="aff anim-4">Я здесь. Я в безопасности.<br>Мои корни сильны.</div>
+      </div>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- 2 · СВАДХИСТАНА -->
+    <div class="slide" data-i="2" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ccontent">
+        <div class="bring"></div>
+        <div class="cimgw anim-1"><img class="cimg" src="https://z-cdn-media.chatglm.cn/files/ebe98208-7508-4218-a775-e3ea7cfa8413.jpg?auth_key=1878169184-53f4fabd23f649db9c5598985d183fc6-0-b8fdc0d476b1ea284bd4c8089ea57406" alt="Свадхистана" onerror="this.src=&#39;https://picsum.photos/seed/svadhisthana-orange/480/480.jpg&#39;"></div>
+        <div class="cname anim-2">Свадхистана</div>
+        <div class="cnamesub anim-3">Сакральная чакра</div>
+        <div class="affl anim-3"></div>
+        <div class="aff anim-4">Я чувствую. Я наслаждаюсь.<br>Моя энергия течёт свободно.</div>
+      </div>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- 3 · МАНИПУРА -->
+    <div class="slide" data-i="3" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ccontent">
+        <div class="bring"></div>
+        <div class="cimgw anim-1"><img class="cimg" src="https://www.dropbox.com/scl/fi/5omgoym4k34o70ihtz6t0/3_.jpg?rlkey=ts4l6si9iwmnsdrzi68as8t21&amp;st=rpnq35be&amp;dl=1" alt="Манипура" onerror="this.src=&#39;https://picsum.photos/seed/manipura-gold/480/480.jpg&#39;"></div>
+        <div class="cname anim-2">Манипура</div>
+        <div class="cnamesub anim-3">Солнечное сплетение</div>
+        <div class="affl anim-3"></div>
+        <div class="aff anim-4">Я действую. Я достигаю.<br>Моя сила внутри меня.</div>
+      </div>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- 4 · АНАХАТА -->
+    <div class="slide" data-i="4" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ccontent">
+        <div class="bring"></div>
+        <div class="cimgw anim-1"><img class="cimg" src="https://z-cdn-media.chatglm.cn/files/e1a68e7e-ec57-400a-adb4-37410c6eda4b.jpg?auth_key=1878169184-6b3f71a09e154ae182442a3cda10bb16-0-cfffaf273766ac06ee2eda872f2804e8" alt="Анахата" onerror="this.src=&#39;https://picsum.photos/seed/anahata-green/480/480.jpg&#39;"></div>
+        <div class="cname anim-2">Анахата</div>
+        <div class="cnamesub anim-3">Сердечная чакра</div>
+        <div class="affl anim-3"></div>
+        <div class="aff anim-4">Я люблю. Я принимаю.<br>Моё сердце открыто миру.</div>
+      </div>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- 5 · ВИШУДДХА -->
+    <div class="slide" data-i="5" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ccontent">
+        <div class="bring"></div>
+        <div class="cimgw anim-1"><img class="cimg" src="https://z-cdn-media.chatglm.cn/files/38a60a39-bb10-426d-9dc6-5577dad77cf4.jpg?auth_key=1878169184-40565f5820714cf895a8b9051ece947f-0-1f55b87f32bee73186d9928c947c5e78" alt="Вишуддха" onerror="this.src=&#39;https://picsum.photos/seed/vishuddha-blue/480/480.jpg&#39;"></div>
+        <div class="cname anim-2">Вишуддха</div>
+        <div class="cnamesub anim-3">Горловая чакра</div>
+        <div class="affl anim-3"></div>
+        <div class="aff anim-4">Я говорю. Меня слышат.<br>Моя правда звучит чисто.</div>
+      </div>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- 6 · АДЖНА -->
+    <div class="slide" data-i="6" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ccontent">
+        <div class="bring"></div>
+        <div class="cimgw anim-1"><img class="cimg" src="https://z-cdn-media.chatglm.cn/files/1b61419e-df5a-4397-bca7-3f06468b404b.jpg?auth_key=1878169184-20ebc9d9909d4fa9bc9d413371c9929e-0-fc333f37dbdd44e80b4a0883975716ce" alt="Аджна" onerror="this.src=&#39;https://picsum.photos/seed/ajna-indigo/480/480.jpg&#39;"></div>
+        <div class="cname anim-2">Аджна</div>
+        <div class="cnamesub anim-3">Третий глаз</div>
+        <div class="affl anim-3"></div>
+        <div class="aff anim-4">Я вижу. Я знаю.<br>Моя интуиция ведёт меня.</div>
+      </div>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- 7 · САХАСРАРА -->
+    <div class="slide" data-i="7" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ccontent">
+        <div class="bring"></div>
+        <div class="cimgw anim-1"><img class="cimg" src="https://z-cdn-media.chatglm.cn/files/147ac614-6ea7-4a89-a85b-5a09d59ca40f.jpg?auth_key=1878169184-e55cca71366b4f3787ee708a04c13181-0-2737465a3a16548c0790408ba62c8ecf" alt="Сахасрара" onerror="this.src=&#39;https://picsum.photos/seed/sahasrara-violet/480/480.jpg&#39;"></div>
+        <div class="cname anim-2">Сахасрара</div>
+        <div class="cnamesub anim-3">Коронная чакра</div>
+        <div class="affl anim-3"></div>
+        <div class="aff anim-4">Я есть. Я едино со всем.<br>Свет внутри меня.</div>
+      </div>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+    <!-- ФИНАЛ -->
+    <div class="slide" data-i="8" style="transition: none;">
+      <div class="brand brand-t">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+      <div class="ficon anim-1">
+        <svg width="76" height="76" viewBox="0 0 80 80" fill="none" style="position:relative;z-index:1">
+          <circle cx="40" cy="40" r="35" stroke="url(#gf)" stroke-width="1.2" opacity=".35"></circle>
+          <path d="M40 17 L46.5 31 L61 31 L49 41 L53 56 L40 47 L27 56 L31 41 L19 31 L33.5 31Z" fill="url(#gf)" opacity=".8"></path>
+          <defs><lineargradient id="gf" x1="0" y1="0" x2="80" y2="80"><stop offset="0%" stop-color="#F0D68A"></stop><stop offset="100%" stop-color="#D4A843"></stop></lineargradient></defs>
+        </svg>
+      </div>
+      <div class="ftitle anim-2">Путешествие завершено</div>
+      <div class="ftext anim-3">Ваше путешествие завершено.<br>Энергия течёт свободно.<br><br>Хотите глубже разобрать<br>свою чакральную систему?</div>
+      <a href="https://t.me/YZagumennova" class="cta anim-4" target="_blank" rel="noopener">✨ Записаться на диагностику</a>
+      <button class="restart-btn anim-5" data-go="0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+        Начать путешествие снова
+      </button>
+      <div class="brand brand-b">Юлия Загумённова&nbsp;|&nbsp;Сценарии и выбор</div>
+    </div>
+
+  </div>
+
+  <div class="nav hid" id="nav">
+    <button class="nbtn" id="pbtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      Назад
+    </button>
+    <div class="dots" id="dots"><div class="dot ps"></div><div class="dot ps"></div><div class="dot ps"></div><div class="dot ps"></div><div class="dot ps"></div><div class="dot ps"></div><div class="dot on"></div></div>
+    <button class="nbtn" id="nbtn">Завершить ✨</button>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var C=[
+    {c:'#D4A843',g:'rgba(212,168,67,.3)'},
+    {c:'#E74C3C',g:'rgba(231,76,60,.4)'},
+    {c:'#F39C12',g:'rgba(243,156,18,.4)'},
+    {c:'#F1C40F',g:'rgba(241,196,15,.4)'},
+    {c:'#2ECC71',g:'rgba(46,204,113,.4)'},
+    {c:'#3498DB',g:'rgba(52,152,219,.4)'},
+    {c:'#9B59B6',g:'rgba(155,89,182,.4)'},
+    {c:'#8E44AD',g:'rgba(142,68,173,.4)'},
+    {c:'#D4A843',g:'rgba(212,168,67,.3)'}
+  ];
+  var TOT=9;
+  var slides=document.querySelectorAll('.slide');
+  var cntEl=document.getElementById('cnt');
+  var pbtn=document.getElementById('pbtn');
+  var nbtn=document.getElementById('nbtn');
+  var navEl=document.getElementById('nav');
+  var dotsEl=document.getElementById('dots');
+  var saEl=document.getElementById('sa');
+  var mbtnEl=document.getElementById('mbtn');
+  var musEl=document.getElementById('mus');
+  var progFill=document.getElementById('progFill');
+  var cur=0,busy=false,musOn=false;
+
+  for(var i=0;i<7;i++){var d=document.createElement('div');d.className='dot';dotsEl.appendChild(d);}
+  var dots=dotsEl.querySelectorAll('.dot');
+
+  var pc=document.getElementById('ptcl');
+  for(var p=0;p<16;p++){
+    var e=document.createElement('div');e.className='pt';
+    var s=Math.random()*3+1.5;
+    e.style.width=s+'px';e.style.height=s+'px';
+    e.style.left=Math.random()*100+'%';
+    e.style.animationDuration=(Math.random()*12+8)+'s';
+    e.style.animationDelay=(Math.random()*12)+'s';
+    pc.appendChild(e);
+  }
+
+  function theme(idx){
+    document.documentElement.style.setProperty('--cc',C[idx].c);
+    document.documentElement.style.setProperty('--cg',C[idx].g);
+  }
+
+  function upProg(idx){
+    var pct=0;
+    if(idx>=1&&idx<=7) pct=((idx-1)/6)*100;
+    else if(idx===8) pct=100;
+    document.documentElement.style.setProperty('--prog',pct+'%');
+  }
+
+  function upNav(idx){
+    if(idx===0||idx===8){
+      navEl.classList.add('hid');
+      cntEl.textContent='';
+      return;
+    }
+    navEl.classList.remove('hid');
+    cntEl.textContent='Чакра '+idx+' из 7';
+    /* Назад активна на всех чакрах — возвращает на обложку */
+    pbtn.disabled=false;
+    if(idx===7){
+      nbtn.innerHTML='Завершить ✨';
+    }else{
+      nbtn.innerHTML='Вперёд <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+    }
+    nbtn.disabled=false;
+    for(var j=0;j<7;j++){
+      dots[j].className='dot';
+      if(j===idx-1) dots[j].classList.add('on');
+      else if(j<idx-1) dots[j].classList.add('ps');
+    }
+  }
+
+  function go(ni){
+    if(busy||ni<0||ni>=TOT||ni===cur) return;
+    busy=true;
+    var dir=ni>cur?'next':'prev';
+    var oldS=slides[cur];
+    var newS=slides[ni];
+
+    newS.style.transition='none';
+    newS.classList.remove('active');
+    newS.style.opacity='0';
+    newS.style.transform=dir==='next'?'translateX(90px)':'translateX(-90px)';
+    void newS.offsetWidth;
+
+    newS.style.transition='opacity .5s ease, transform .5s ease';
+    oldS.style.transition='opacity .5s ease, transform .5s ease';
+
+    newS.style.opacity='1';
+    newS.style.transform='translateX(0)';
+    newS.classList.add('active');
+
+    oldS.style.opacity='0';
+    oldS.style.transform=dir==='next'?'translateX(-90px)':'translateX(90px)';
+    oldS.classList.remove('active');
+
+    theme(ni);
+    upNav(ni);
+    upProg(ni);
+    cur=ni;
+
+    setTimeout(function(){
+      oldS.style.transition='none';
+      oldS.style.transform='';
+      oldS.style.opacity='';
+      newS.style.transition='none';
+      busy=false;
+    },520);
+  }
+
+  pbtn.addEventListener('click',function(){go(cur-1);});
+  nbtn.addEventListener('click',function(){go(cur+1);});
+  document.querySelectorAll('[data-go]').forEach(function(b){
+    b.addEventListener('click',function(){go(parseInt(this.dataset.go));});
+  });
+
+  var tx=0,ty=0;
+  saEl.addEventListener('touchstart',function(e){tx=e.changedTouches[0].clientX;ty=e.changedTouches[0].clientY;},{passive:true});
+  saEl.addEventListener('touchend',function(e){
+    var dx=e.changedTouches[0].clientX-tx;
+    var dy=e.changedTouches[0].clientY-ty;
+    if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>40){if(dx<0)go(cur+1);else go(cur-1);}
+  },{passive:true});
+
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'||e.key==='ArrowDown')go(cur+1);
+    if(e.key==='ArrowLeft'||e.key==='ArrowUp')go(cur-1);
+  });
+
+  var icoOff='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  var icoOn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+
+  mbtnEl.addEventListener('click',function(){
+    if(musOn){musEl.pause();musOn=false;mbtnEl.classList.remove('on');mbtnEl.innerHTML=icoOff;}
+    else{var pr=musEl.play();if(pr&&pr.then){pr.then(function(){musOn=true;mbtnEl.classList.add('on');mbtnEl.innerHTML=icoOn;}).catch(function(){mbtnEl.innerHTML=icoOn;setTimeout(function(){if(!musOn)mbtnEl.innerHTML=icoOff;},1200);});}}
+  });
+
+  theme(0);upNav(0);upProg(0);
+})();
+</script>
+
+
+			
+		
+</body></html>
